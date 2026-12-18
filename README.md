@@ -1,5 +1,6 @@
 # grok-agent-starter
 
+[![CI](https://github.com/jbailey5511/grok-agent-starter/actions/workflows/ci.yml/badge.svg)](https://github.com/jbailey5511/grok-agent-starter/actions/workflows/ci.yml)
 A clean, zero-dependency Python starter for building a tool-using agent on
 the [xAI Grok API](https://docs.x.ai) (OpenAI-compatible,
 `https://api.x.ai/v1`).
