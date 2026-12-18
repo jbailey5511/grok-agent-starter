@@ -8,8 +8,10 @@ the [xAI Grok API](https://docs.x.ai) (OpenAI-compatible,
 What you get:
 
 - **Chat loop** with conversation history (`python -m agent`)
-- **Tool calling** with two example tools — a safe AST-based `calculator`
-  (no `eval()`) and `current_time` — plus a pattern for adding your own
+- **Tool calling** with three example tools — a safe AST-based `calculator`
+  (no `eval()`), `current_time`, and `fetch_url` (http/https only,
+  size-capped, HTML stripped so a page can't blow up the context) —
+  plus a pattern for adding your own
 - **Agent loop** with a `max_steps` guard so a confused model can't spin
   forever burning tokens
 - **Streaming support** (`stream=True` payloads + an SSE delta parser)
@@ -29,6 +31,7 @@ python -m agent
 # you> What is 17 * 24 + 3?
 # agent> 411
 # you> What time is it in UTC?
+# you> Summarize https://example.com
 ```
 
 See `.env.example` for the variables. Python 3.10+, no packages to install.

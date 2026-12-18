@@ -7,6 +7,8 @@ from __future__ import annotations
 
 import ast
 import operator
+import re
+import urllib.request
 from datetime import datetime, timezone
 
 _OPS = {
@@ -40,9 +42,38 @@ def current_time(timezone_name: str = "UTC") -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
+def fetch_url(url: str, max_chars: int = 8000, timeout: float = 10.0,
+              opener=None) -> str:
+    """Fetch a web page and return its text, size-capped.
+
+    http/https only (no file:// or other schemes), reads at most
+    ~4x max_chars bytes, strips HTML tags, and truncates — a tool result
+    should never blow up the model's context. `opener` is injectable for
+    tests: opener(request, timeout=...) -> response with .read(n).
+    """
+    if not re.match(r"https?://", url):
+        return "error: only http:// and https:// URLs are allowed"
+    request = urllib.request.Request(
+        url, headers={"User-Agent": "grok-agent-starter/0.2"})
+    open_fn = opener or urllib.request.urlopen
+    try:
+        with open_fn(request, timeout=timeout) as response:
+            raw = response.read(max_chars * 4)
+    except Exception as exc:
+        return f"error: fetch failed: {exc}"
+    text = raw.decode("utf-8", errors="replace")
+    text = re.sub(r"(?is)<(script|style).*?</\1>", " ", text)
+    text = re.sub(r"(?s)<[^>]+>", " ", text)
+    text = re.sub(r"\s+", " ", text).strip()
+    if len(text) > max_chars:
+        text = text[:max_chars] + "… [truncated]"
+    return text or "(empty page)"
+
+
 TOOLS = {
     "calculator": calculator,
     "current_time": current_time,
+    "fetch_url": fetch_url,
 }
 
 TOOL_SCHEMAS = [
@@ -55,6 +86,18 @@ TOOL_SCHEMAS = [
                 "type": "object",
                 "properties": {"expression": {"type": "string"}},
                 "required": ["expression"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "fetch_url",
+            "description": "Fetch a web page (http/https) and return its text, truncated.",
+            "parameters": {
+                "type": "object",
+                "properties": {"url": {"type": "string"}},
+                "required": ["url"],
             },
         },
     },

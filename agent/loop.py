@@ -9,7 +9,8 @@ from .tools import TOOL_SCHEMAS, dispatch
 
 SYSTEM_PROMPT = (
     "You are a helpful agent. Use the calculator tool for arithmetic and "
-    "the current_time tool when the user asks about the date or time. "
+    "the current_time tool when the user asks about the date or time, "
+    "and the fetch_url tool when the user gives you a link to read. "
     "Answer concisely."
 )
 
