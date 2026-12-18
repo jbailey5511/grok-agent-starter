@@ -17,7 +17,7 @@ SYSTEM_PROMPT = (
 
 def run_agent(client: GrokClient, user_prompt: str, max_steps: int = 6,
               messages: list[dict] | None = None) -> str:
-    """Run one user turn. Pass `messages` to keep conversation history —
+    """Run one user turn. Pass `messages` to keep conversation history;
     it is mutated in place so a chat loop can reuse it."""
     if messages is None:
         messages = [{"role": "system", "content": SYSTEM_PROMPT}]

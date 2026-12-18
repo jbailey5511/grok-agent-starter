@@ -1,6 +1,6 @@
 """Client for the xAI Grok API (OpenAI-compatible).
 
-Base URL: https://api.x.ai/v1 — set XAI_API_KEY in your environment and,
+Base URL: https://api.x.ai/v1. Set XAI_API_KEY in your environment and,
 optionally, GROK_MODEL to override the default model. The transport is
 injectable so tests never touch the network.
 """

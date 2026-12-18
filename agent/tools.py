@@ -47,7 +47,7 @@ def fetch_url(url: str, max_chars: int = 8000, timeout: float = 10.0,
     """Fetch a web page and return its text, size-capped.
 
     http/https only (no file:// or other schemes), reads at most
-    ~4x max_chars bytes, strips HTML tags, and truncates — a tool result
+    ~4x max_chars bytes, strips HTML tags, and truncates. A tool result
     should never blow up the model's context. `opener` is injectable for
     tests: opener(request, timeout=...) -> response with .read(n).
     """

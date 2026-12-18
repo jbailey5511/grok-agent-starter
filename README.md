@@ -1,22 +1,25 @@
 # grok-agent-starter
 
 [![CI](https://github.com/jbailey5511/grok-agent-starter/actions/workflows/ci.yml/badge.svg)](https://github.com/jbailey5511/grok-agent-starter/actions/workflows/ci.yml)
-A clean, zero-dependency Python starter for building a tool-using agent on
-the [xAI Grok API](https://docs.x.ai) (OpenAI-compatible,
-`https://api.x.ai/v1`).
 
-What you get:
+A small starter for building an agent on the [xAI Grok API](https://docs.x.ai).
+The API is OpenAI-compatible (`https://api.x.ai/v1`), so the client is
+just urllib and JSON. No dependencies, Python 3.10+.
 
-- **Chat loop** with conversation history (`python -m agent`)
-- **Tool calling** with three example tools — a safe AST-based `calculator`
-  (no `eval()`), `current_time`, and `fetch_url` (http/https only,
-  size-capped, HTML stripped so a page can't blow up the context) —
-  plus a pattern for adding your own
-- **Agent loop** with a `max_steps` guard so a confused model can't spin
-  forever burning tokens
-- **Streaming support** (`stream=True` payloads + an SSE delta parser)
-- **Mocked tests** — the HTTP transport is injectable, so the whole suite
-  runs offline with no API key
+What's in here:
+
+- A chat loop with history. Run `python -m agent` and talk to it.
+- Tool calling, with three example tools: a `calculator` that parses the
+  expression with `ast` instead of using `eval()`, `current_time`, and
+  `fetch_url`, which grabs a page and strips the HTML down to text. That
+  last one is http/https only and caps how much it returns, because a
+  huge page will eat your context fast.
+- A `max_steps` guard on the agent loop. If the model keeps calling tools
+  and never answers, it stops instead of burning tokens forever.
+- Streaming support, meaning `stream=True` payloads and a parser for the
+  SSE deltas.
+- Tests that run offline. The HTTP transport is injectable, so the suite
+  mocks it and needs no API key.
 
 ## Quickstart
 
@@ -24,8 +27,8 @@ What you get:
 git clone https://github.com/jbailey5511/grok-agent-starter
 cd grok-agent-starter
 
-export XAI_API_KEY=...        # your key from console.x.ai — never commit it
-export GROK_MODEL=grok-4.7    # optional; this is the default
+export XAI_API_KEY=...
+export GROK_MODEL=grok-4.7    # optional, this is the default
 
 python -m agent
 # you> What is 17 * 24 + 3?
@@ -34,35 +37,35 @@ python -m agent
 # you> Summarize https://example.com
 ```
 
-See `.env.example` for the variables. Python 3.10+, no packages to install.
+`.env.example` lists the variables it reads.
 
-## Library use
+## Using it as a library
 
 ```python
 from agent import GrokClient, run_agent
 
-client = GrokClient()  # reads XAI_API_KEY / GROK_MODEL from the environment
+client = GrokClient()  # reads XAI_API_KEY and GROK_MODEL from the environment
 print(run_agent(client, "What is 17 * 24?"))
 ```
 
-## Add your own tool
+## Adding a tool
 
-1. Write a function in `agent/tools.py` (plain Python, returns a string).
-2. Describe it in `TOOL_SCHEMAS` (JSON Schema for its arguments).
+1. Write a function in `agent/tools.py`. Plain Python, returns a string.
+2. Describe it in `TOOL_SCHEMAS` so the model knows the arguments.
 3. Register it in `TOOLS`.
 
-The loop dispatches by name and feeds results back to the model until it
-answers in plain text.
+That's it. The loop dispatches by name and feeds the result back until
+the model replies with plain text.
 
-## Structure
+## Layout
 
 ```
 agent/
-  client.py   GrokClient — chat completions + SSE parsing
-  loop.py     run_agent — model ⇄ tools loop with max_steps guard
-  tools.py    example tools, schemas, dispatch
-  __main__.py interactive chat CLI
-tests/        fully mocked unittest suite
+  client.py   GrokClient: chat completions and SSE parsing
+  loop.py     run_agent: the model and tools loop, with max_steps
+  tools.py    example tools, their schemas, and dispatch
+  __main__.py the interactive chat CLI
+tests/        mocked unittest suite
 ```
 
 ## Tests
