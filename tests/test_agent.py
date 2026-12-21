@@ -1,7 +1,7 @@
 import json
 import unittest
 
-from agent import GrokClient, calculator, dispatch, parse_sse_lines, run_agent
+from agent import GrokClient, calculator, current_time, dispatch, parse_sse_lines, run_agent
 
 
 class TestTools(unittest.TestCase):
@@ -81,6 +81,24 @@ class TestAgentLoop(unittest.TestCase):
             'data: {"choices":[{"delta":{"content":"ignored"}}]}',
         ]
         self.assertEqual("".join(parse_sse_lines(lines)), "Hello")
+
+
+class TestCurrentTime(unittest.TestCase):
+    def test_utc_by_default(self):
+        self.assertTrue(current_time().endswith("+00:00"))
+
+    def test_named_timezone_is_used(self):
+        # New York is never on UTC offset, summer or winter.
+        result = current_time("America/New_York")
+        self.assertTrue(result.endswith(("-05:00", "-04:00")), result)
+
+    def test_unknown_timezone_is_an_error_not_utc(self):
+        self.assertIn("error: unknown timezone",
+                      current_time("Mars/Olympus_Mons"))
+
+    def test_dispatch_passes_timezone_through(self):
+        result = dispatch("current_time", {"timezone_name": "Europe/London"})
+        self.assertTrue(result.endswith(("+00:00", "+01:00")), result)
 
 
 if __name__ == "__main__":

@@ -10,6 +10,7 @@ import operator
 import re
 import urllib.request
 from datetime import datetime, timezone
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 _OPS = {
     ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul,
@@ -38,8 +39,19 @@ def calculator(expression: str) -> str:
 
 
 def current_time(timezone_name: str = "UTC") -> str:
-    """Current UTC time as ISO 8601. (Extend with zoneinfo for other zones.)"""
-    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+    """Current time as ISO 8601 in the named zone, e.g. America/New_York.
+
+    An unknown zone name returns an error string the model can react to,
+    instead of silently answering with UTC.
+    """
+    if timezone_name.upper() == "UTC":
+        zone = timezone.utc
+    else:
+        try:
+            zone = ZoneInfo(timezone_name)
+        except (ZoneInfoNotFoundError, ValueError):
+            return f"error: unknown timezone {timezone_name!r}"
+    return datetime.now(zone).isoformat(timespec="seconds")
 
 
 def fetch_url(url: str, max_chars: int = 8000, timeout: float = 10.0,
@@ -105,8 +117,16 @@ TOOL_SCHEMAS = [
         "type": "function",
         "function": {
             "name": "current_time",
-            "description": "Get the current UTC date and time.",
-            "parameters": {"type": "object", "properties": {}},
+            "description": "Get the current date and time, optionally in a named timezone.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "timezone_name": {
+                        "type": "string",
+                        "description": "IANA timezone name, e.g. America/New_York. Defaults to UTC.",
+                    }
+                },
+            },
         },
     },
 ]
