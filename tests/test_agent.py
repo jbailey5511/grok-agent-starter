@@ -10,6 +10,10 @@ class TestTools(unittest.TestCase):
         self.assertEqual(calculator("(2 + 3) ** 2"), "25")
         self.assertEqual(calculator("-5 + 5"), "0")
 
+    def test_calculator_rejects_huge_exponents(self):
+        self.assertTrue(calculator("9**9**9").startswith("error"))
+        self.assertTrue(calculator("2**100000").startswith("error"))
+
     def test_calculator_rejects_code(self):
         self.assertTrue(calculator("__import__('os').system('echo hi')").startswith("error"))
         self.assertTrue(calculator("open('/etc/passwd')").startswith("error"))

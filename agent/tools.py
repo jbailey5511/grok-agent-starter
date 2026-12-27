@@ -6,8 +6,10 @@ TOOLS. The agent loop dispatches by name.
 from __future__ import annotations
 
 import ast
+import ipaddress
 import operator
 import re
+import urllib.parse
 import urllib.request
 from datetime import datetime, timezone
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -20,10 +22,20 @@ _OPS = {
 
 
 def _eval_node(node):
-    if isinstance(node, ast.Constant) and isinstance(node.value, (int, float)):
+    if (isinstance(node, ast.Constant)
+            and isinstance(node.value, (int, float))
+            and not isinstance(node.value, bool)):
         return node.value
     if isinstance(node, ast.BinOp) and type(node.op) in _OPS:
-        return _OPS[type(node.op)](_eval_node(node.left), _eval_node(node.right))
+        left, right = _eval_node(node.left), _eval_node(node.right)
+        # Without a cap, 9**9**9 would try to build an integer with
+        # hundreds of millions of digits and hang the agent.
+        if isinstance(node.op, ast.Pow) and abs(right) > 1000:
+            raise ValueError("exponent too large")
+        result = _OPS[type(node.op)](left, right)
+        if isinstance(result, int) and result.bit_length() > 100_000:
+            raise ValueError("result too large")
+        return result
     if isinstance(node, ast.UnaryOp) and type(node.op) in _OPS:
         return _OPS[type(node.op)](_eval_node(node.operand))
     raise ValueError("unsupported expression")
@@ -63,8 +75,21 @@ def fetch_url(url: str, max_chars: int = 8000, timeout: float = 10.0,
     should never blow up the model's context. `opener` is injectable for
     tests: opener(request, timeout=...) -> response with .read(n).
     """
+    if max_chars <= 0:
+        return "error: max_chars must be positive"
     if not re.match(r"https?://", url):
         return "error: only http:// and https:// URLs are allowed"
+    host = urllib.parse.urlparse(url).hostname or ""
+    if host.lower() in ("localhost",) or host.lower().endswith(".local"):
+        return "error: refusing to fetch a local address"
+    try:
+        address = ipaddress.ip_address(host)
+    except ValueError:
+        address = None
+    if address is not None and not address.is_global:
+        # A model-supplied URL should not reach loopback, private, or
+        # link-local addresses such as cloud metadata endpoints.
+        return "error: refusing to fetch a non-public address"
     request = urllib.request.Request(
         url, headers={"User-Agent": "grok-agent-starter/0.2"})
     open_fn = opener or urllib.request.urlopen

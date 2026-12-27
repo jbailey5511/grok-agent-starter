@@ -51,6 +51,17 @@ class TestFetchUrl(unittest.TestCase):
         self.assertIn("fetch failed",
                       fetch_url("https://example.com", opener=boom))
 
+    def test_refuses_local_and_private_addresses(self):
+        for url in ("http://localhost/admin", "http://127.0.0.1/admin",
+                    "http://10.0.0.5/", "http://192.168.1.1/",
+                    "http://169.254.169.254/latest/meta-data/",
+                    "http://[::1]/"):
+            self.assertIn("refusing", fetch_url(url), url)
+
+    def test_rejects_non_positive_max_chars(self):
+        self.assertIn("max_chars",
+                      fetch_url("https://example.com", max_chars=0))
+
     def test_registered_in_dispatch(self):
         # Scheme check runs before any network, so this stays offline.
         self.assertIn("only http", dispatch("fetch_url", {"url": "file:///x"}))
