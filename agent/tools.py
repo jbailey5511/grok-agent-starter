@@ -9,6 +9,7 @@ import ast
 import ipaddress
 import operator
 import re
+import socket
 import urllib.parse
 import urllib.request
 from datetime import datetime, timezone
@@ -66,35 +67,69 @@ def current_time(timezone_name: str = "UTC") -> str:
     return datetime.now(zone).isoformat(timespec="seconds")
 
 
+def _blocked_url(url: str) -> str | None:
+    """Why this URL must not be fetched, or None if it looks public.
+
+    Shared by the first request and every redirect, because a public
+    page that redirects to a private address is the same hole as
+    asking for the private address directly.
+    """
+    if not re.match(r"https?://", url):
+        return "error: only http:// and https:// URLs are allowed"
+    host = (urllib.parse.urlparse(url).hostname or "").lower().rstrip(".")
+    if host == "localhost" or host.endswith(".local"):
+        return "error: refusing to fetch a local address"
+    address = None
+    try:
+        address = ipaddress.ip_address(host)
+    except ValueError:
+        # Resolvers also accept inet_aton spellings of an IPv4 address,
+        # like 2130706433, 0x7f000001, 0177.0.0.1, and 127.1. All of
+        # those are 127.0.0.1, so decode before deciding.
+        if re.fullmatch(r"[0-9a-fx.]+", host):
+            try:
+                address = ipaddress.IPv4Address(socket.inet_aton(host))
+            except OSError:
+                address = None
+    if address is not None and not address.is_global:
+        # A model-supplied URL should not reach loopback, private, or
+        # link-local addresses such as cloud metadata endpoints.
+        return "error: refusing to fetch a non-public address"
+    return None
+
+
+class _SafeRedirectHandler(urllib.request.HTTPRedirectHandler):
+    """Follow redirects only to addresses fetch_url would accept."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        if _blocked_url(newurl):
+            return None
+        return super().redirect_request(req, fp, code, msg, headers,
+                                        newurl)
+
+
 def fetch_url(url: str, max_chars: int = 8000, timeout: float = 10.0,
               opener=None) -> str:
     """Fetch a web page and return its text, size-capped.
 
     http/https only (no file:// or other schemes), reads at most
-    ~4x max_chars bytes, strips HTML tags, and truncates. A tool result
-    should never blow up the model's context. `opener` is injectable for
-    tests: opener(request, timeout=...) -> response with .read(n).
+    ~4x max_chars bytes, strips HTML tags, and truncates. Local and
+    private addresses are refused, including when a public page
+    redirects to one. A tool result should never blow up the model's
+    context. `opener` is injectable for tests:
+    opener(request, timeout=...) -> response with .read(n).
     """
     if max_chars <= 0:
         return "error: max_chars must be positive"
-    if not re.match(r"https?://", url):
-        return "error: only http:// and https:// URLs are allowed"
-    host = urllib.parse.urlparse(url).hostname or ""
-    if host.lower() in ("localhost",) or host.lower().endswith(".local"):
-        return "error: refusing to fetch a local address"
-    try:
-        address = ipaddress.ip_address(host)
-    except ValueError:
-        address = None
-    if address is not None and not address.is_global:
-        # A model-supplied URL should not reach loopback, private, or
-        # link-local addresses such as cloud metadata endpoints.
-        return "error: refusing to fetch a non-public address"
+    blocked = _blocked_url(url)
+    if blocked:
+        return blocked
     request = urllib.request.Request(
         url, headers={"User-Agent": "grok-agent-starter/0.2"})
-    open_fn = opener or urllib.request.urlopen
+    if opener is None:
+        opener = urllib.request.build_opener(_SafeRedirectHandler()).open
     try:
-        with open_fn(request, timeout=timeout) as response:
+        with opener(request, timeout=timeout) as response:
             raw = response.read(max_chars * 4)
     except Exception as exc:
         return f"error: fetch failed: {exc}"
@@ -103,9 +138,8 @@ def fetch_url(url: str, max_chars: int = 8000, timeout: float = 10.0,
     text = re.sub(r"(?s)<[^>]+>", " ", text)
     text = re.sub(r"\s+", " ", text).strip()
     if len(text) > max_chars:
-        text = text[:max_chars] + "… [truncated]"
+        text = text[:max_chars] + "\u2026 [truncated]"
     return text or "(empty page)"
-
 
 TOOLS = {
     "calculator": calculator,

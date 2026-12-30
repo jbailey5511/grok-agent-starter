@@ -1,6 +1,7 @@
 import unittest
 
 from agent import dispatch, fetch_url
+from agent.tools import _SafeRedirectHandler
 
 
 class FakeResponse:
@@ -57,6 +58,27 @@ class TestFetchUrl(unittest.TestCase):
                     "http://169.254.169.254/latest/meta-data/",
                     "http://[::1]/"):
             self.assertIn("refusing", fetch_url(url), url)
+
+    def test_refuses_encoded_loopback_addresses(self):
+        # These are all 127.0.0.1 in inet_aton spelling, which
+        # resolvers accept even though ip_address() does not.
+        for url in ("http://2130706433/admin", "http://0x7f000001/",
+                    "http://0177.0.0.1/", "http://127.1/",
+                    "http://localhost./admin"):
+            self.assertIn("refusing", fetch_url(url), url)
+
+    def test_redirect_to_private_address_is_refused(self):
+        import urllib.request
+        handler = _SafeRedirectHandler()
+        request = urllib.request.Request("https://example.com/start")
+        for target in ("http://169.254.169.254/latest/meta-data/",
+                       "http://127.0.0.1/admin", "file:///etc/passwd"):
+            self.assertIsNone(
+                handler.redirect_request(request, None, 302, "Found",
+                                         {}, target), target)
+        allowed = handler.redirect_request(
+            request, None, 302, "Found", {}, "https://example.com/next")
+        self.assertEqual(allowed.full_url, "https://example.com/next")
 
     def test_rejects_non_positive_max_chars(self):
         self.assertIn("max_chars",

@@ -12,7 +12,7 @@ What's in here:
 - Tool calling, with three example tools: a `calculator` that parses the
   expression with `ast` instead of using `eval()`, `current_time`, and
   `fetch_url`, which grabs a page and strips the HTML down to text. That
-  last one is http/https only, refuses local and private addresses,
+  last one is http/https only, refuses local and private addresses (including redirects to them),
   and caps how much it returns, because a huge page will eat your
   context fast.
 - A `max_steps` guard on the agent loop. If the model keeps calling tools
