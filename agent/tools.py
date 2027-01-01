@@ -33,6 +33,16 @@ def _eval_node(node):
         # hundreds of millions of digits and hang the agent.
         if isinstance(node.op, ast.Pow) and abs(right) > 1000:
             raise ValueError("exponent too large")
+        # The exponent cap alone is not enough: nesting powers keeps
+        # every exponent under it while the base grows, so
+        # ((9**1000)**31)**1000 would build a ~100M-bit integer
+        # before the size check below ever runs. Estimate the result
+        # size first and refuse before computing it.
+        if (isinstance(node.op, ast.Pow)
+                and isinstance(left, int) and isinstance(right, int)
+                and right > 0 and abs(left) > 1
+                and right * left.bit_length() > 100_000):
+            raise ValueError("result too large")
         result = _OPS[type(node.op)](left, right)
         if isinstance(result, int) and result.bit_length() > 100_000:
             raise ValueError("result too large")

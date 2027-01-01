@@ -14,6 +14,18 @@ class TestTools(unittest.TestCase):
         self.assertTrue(calculator("9**9**9").startswith("error"))
         self.assertTrue(calculator("2**100000").startswith("error"))
 
+    def test_calculator_rejects_nested_powers_before_computing(self):
+        # Each exponent is under the cap, but the nested result is
+        # about 100M bits. It must be refused up front, not built
+        # and then measured.
+        import time
+        start = time.monotonic()
+        result = calculator("((9**1000)**31)**1000")
+        self.assertTrue(result.startswith("error"), result)
+        self.assertLess(time.monotonic() - start, 1.0)
+        # Ordinary nested powers still work.
+        self.assertEqual(calculator("(2**10)**10"), str(2**100))
+
     def test_calculator_rejects_code(self):
         self.assertTrue(calculator("__import__('os').system('echo hi')").startswith("error"))
         self.assertTrue(calculator("open('/etc/passwd')").startswith("error"))
